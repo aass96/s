@@ -1,0 +1,1422 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>إلى سدل</title>
+  <meta property="og:title" content="إلى سدل" />
+  <meta property="og:description" content="باقة ورد ثلاثية الأبعاد مخصّصة لكِ" />
+
+  <!-- Google Fonts for crisp Arabic & Latin typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet" />
+
+  <!-- Three.js 0.160.0 ES Modules Import Map -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+
+  <style>
+    :root {
+      --bg: #070102;
+      --glass: rgba(18, 5, 8, 0.58);
+      --glass-strong: rgba(16, 4, 7, 0.88);
+      --border: rgba(255, 132, 138, 0.24);
+      --gold-border: rgba(238, 194, 102, 0.4);
+      --text: #fbf0f2;
+      --muted: rgba(251, 240, 242, 0.68);
+      --accent: #ff5e4d;
+      --gold: #f5cc74;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Tajawal", "Cairo", system-ui, -apple-system, sans-serif;
+      user-select: none;
+    }
+
+    /* Fullscreen viewport host */
+    #app {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #070102;
+    }
+
+    /* Canvas wrapper supporting Fullscreen and 9:16 Reels aspect */
+    #canvas-host {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      transition: width 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+                  height 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+                  border-radius 0.38s ease,
+                  box-shadow 0.38s ease;
+    }
+
+    #canvas-host.reel-mask {
+      height: min(94vh, 960px);
+      width: min(94vw, calc(min(94vh, 960px) * 9 / 16));
+      border-radius: 22px;
+      box-shadow: 0 28px 90px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(255, 130, 136, 0.28);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    /* Floating Dedication Title (Pure Gift View - No Controls) */
+    .dedication-overlay {
+      position: absolute;
+      bottom: clamp(28px, 7vh, 66px);
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      white-space: nowrap;
+      pointer-events: none;
+      z-index: 15;
+      opacity: 0;
+      animation: dedicationReveal 2.6s cubic-bezier(0.22, 1, 0.36, 1) 0.5s forwards;
+    }
+
+    .dedication-text {
+      font-family: "Amiri", "Cairo", "Tajawal", serif;
+      font-size: clamp(2rem, 5.2vw, 3.4rem);
+      font-weight: 700;
+      line-height: 1.2;
+      letter-spacing: 0.02em;
+      color: #fff6f0;
+      text-shadow:
+        0 0 18px rgba(244, 200, 105, 0.38),
+        0 0 42px rgba(220, 72, 68, 0.28),
+        0 4px 18px rgba(0, 0, 0, 0.88);
+    }
+
+    .dedication-line {
+      width: clamp(28px, 7vw, 68px);
+      height: 1px;
+      background: linear-gradient(90deg, rgba(244, 200, 105, 0), rgba(244, 200, 105, 0.65), rgba(244, 200, 105, 0));
+    }
+
+    @keyframes dedicationReveal {
+      0% { opacity: 0; transform: translateX(-50%) translateY(14px); }
+      100% { opacity: 0.96; transform: translateX(-50%) translateY(0); }
+    }
+
+    /* Fallback error screen if CDN/WebGL fails */
+    .fallback {
+      position: fixed;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 32px;
+      background: radial-gradient(circle at center, #2d070c, #060102);
+      color: var(--text);
+      z-index: 999;
+    }
+
+    .fallback.show {
+      display: flex;
+    }
+
+    .fallback h2 {
+      color: var(--gold);
+      margin-bottom: 10px;
+      font-size: 20px;
+    }
+
+    .fallback p {
+      max-width: 480px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.7;
+    }
+
+    /* Toast notification */
+    .toast {
+      position: absolute;
+      top: 64px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(20, 6, 10, 0.9);
+      border: 1px solid var(--gold-border);
+      color: #fff2cc;
+      font-size: 12px;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      z-index: 50;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 720px) {
+      .btn .lbl { display: none; }
+      .btn { padding: 0 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="canvas-host">
+      <!-- WebGL Canvas will be inserted here -->
+
+      <!-- Floating Arabic Dedication Overlay -->
+      <div class="dedication-overlay" aria-label="إلى سدل">
+        <div class="dedication-line"></div>
+        <h1 class="dedication-text">إلى سدل</h1>
+        <div class="dedication-line"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fallback error screen -->
+  <div class="fallback" id="fallback">
+    <h2>تعذّر تشغيل عرض WebGL ثلاثي الأبعاد</h2>
+    <p id="fallbackMsg">
+      يرجى التأكد من اتصالك بالإنترنت لتحميل مكتبة Three.js، وأن متصفح اللابتوب يدعم تسريع الرسوميات (WebGL).
+    </p>
+  </div>
+
+  <script type="module">
+    try {
+      const THREE = await import("three");
+      const { OrbitControls } = await import("three/addons/controls/OrbitControls.js");
+      const { EffectComposer } = await import("three/addons/postprocessing/EffectComposer.js");
+      const { RenderPass } = await import("three/addons/postprocessing/RenderPass.js");
+      const { UnrealBloomPass } = await import("three/addons/postprocessing/UnrealBloomPass.js");
+      const { OutputPass } = await import("three/addons/postprocessing/OutputPass.js");
+
+      // =========================================================================
+      // 1. CONSTANTS, 36+ MULTILINGUAL PHRASES & COLOR THEMES
+      // =========================================================================
+      const DURATION = 30.63;
+
+      const BASE_PHRASES = [
+        "أحبك", "I love you", "Je t'aime", "Te amo", "Ti amo", "Ich liebe dich",
+        "愛してる", "사랑해", "사랑합니다", "Я тебя люблю", "Seni seviyorum", "Eu te amo",
+        "Σ'αγαπώ", "Mahal kita", "Anh yêu em", "ฉันรักคุณ", "मैं तुमसे प्यार करता हूँ", "Kocham cię",
+        "Miluji tě", "Ik hou van jou", "Jag älskar dig", "Szeretlek", "Volim te", "Te iubesc",
+        "T'estimo", "Ek het jou lief", "Mən səni sevirəm", "Jeg elsker dig", "Rakastan sinua", "Mo ni fe re",
+        "Nakupenda", "Ma armastan sind", "Wo ai ni (我爱你)", "Saranghaeyo", "Te quiero", "Kuv hlub koj"
+      ];
+
+      const THEMES = {
+        reel: {
+          fog: 0x140305,
+          skyTop: "#080102",
+          skyHorizon: "#691418",
+          skyBottom: "#0c0204",
+          floorCenter: "#220507",
+          floorEdge: "#080102",
+          halo: "#c93232",
+          coralMain: 0xff6b52,
+          coralCore: 0xc82e24,
+          pinkMain: 0xff94ae,
+          pinkCore: 0xd9446d,
+          peachMain: 0xff8162,
+          peachCore: 0xc93a2b,
+          secondaryMain: 0xc94a64,
+          whiteLily: 0xeef7ff,
+          whiteIntensity: 1.12,
+          pinkLily: 0xffb8ce,
+          pinkLilyIntensity: 1.0,
+          violetLily: 0xbd8dff,
+          violetDeep: 0x8f5ff2,
+          stemTint: 0x4fbf7d,
+          ribbonTint: 0xbefae5,
+          gold: 0xf4c869,
+          goldBright: 0xffeeb8,
+          bokehHex: "#e88a92"
+        },
+        sapphire: {
+          fog: 0x050c1a,
+          skyTop: "#02050b",
+          skyHorizon: "#123462",
+          skyBottom: "#030710",
+          floorCenter: "#081a34",
+          floorEdge: "#02050b",
+          halo: "#2f7ad8",
+          coralMain: 0x4ea3ff,
+          coralCore: 0x1d4fa8,
+          pinkMain: 0x8fd8ff,
+          pinkCore: 0x2c72c9,
+          peachMain: 0x62b4ff,
+          peachCore: 0x2455b0,
+          secondaryMain: 0x5677e8,
+          whiteLily: 0xf2faff,
+          whiteIntensity: 1.14,
+          pinkLily: 0xaee6ff,
+          pinkLilyIntensity: 1.02,
+          violetLily: 0x9b8fff,
+          violetDeep: 0x6a5cf0,
+          stemTint: 0x3ea89b,
+          ribbonTint: 0xc2fff8,
+          gold: 0xdbe6f5,
+          goldBright: 0xffffff,
+          bokehHex: "#8cc4ff"
+        },
+        amber: {
+          fog: 0x140b03,
+          skyTop: "#070301",
+          skyHorizon: "#6b4114",
+          skyBottom: "#0b0502",
+          floorCenter: "#241405",
+          floorEdge: "#070301",
+          halo: "#c9852a",
+          coralMain: 0xf09c48,
+          coralCore: 0xb85618,
+          pinkMain: 0xf6cf88,
+          pinkCore: 0xc9822e,
+          peachMain: 0xffb366,
+          peachCore: 0xb55d1c,
+          secondaryMain: 0xd99242,
+          whiteLily: 0xfff8e6,
+          whiteIntensity: 1.1,
+          pinkLily: 0xffe19e,
+          pinkLilyIntensity: 0.98,
+          violetLily: 0xe8b86b,
+          violetDeep: 0xc28538,
+          stemTint: 0x5ca864,
+          ribbonTint: 0xe2f7c8,
+          gold: 0xf5c85f,
+          goldBright: 0xfff6d2,
+          bokehHex: "#f0be74"
+        }
+      };
+
+      const state = {
+        time: 0,
+        playing: true,
+        mode: "cinema",       // 'cinema' | 'orbit'
+        themeKey: "reel",
+        quality: "high",      // 'low' | 'high' | 'ultra'
+        bloomStrength: 0.42,
+        exposure: 0.84,
+        textMode: "mix",      // 'mix' | 'only'
+        customPhrase: "إلى سدل",
+        reelMode: false,
+        uiHidden: true,
+        recording: false
+      };
+
+      // Deterministic PRNG for repeatable flower arrangement
+      function mulberry32(seed) {
+        let a = seed >>> 0;
+        return () => {
+          a |= 0;
+          a = (a + 0x6d2b79f5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+      const smoothstep = (e0, e1, x) => {
+        const t = clamp01((x - e0) / (e1 - e0));
+        return t * t * (3 - 2 * t);
+      };
+      const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+      const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+      const lerp = (a, b, t) => a + (b - a) * t;
+
+      // =========================================================================
+      // 2. RENDERER, SCENE, CAMERA & HDR POST-PROCESSING (UNREAL BLOOM)
+      // =========================================================================
+      const host = document.getElementById("canvas-host");
+      const renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        powerPreference: "high-performance",
+        preserveDrawingBuffer: false
+      });
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = state.exposure;
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      host.prepend(renderer.domElement);
+
+      const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(THEMES.reel.fog, 0.022);
+
+      const camera = new THREE.PerspectiveCamera(42, host.clientWidth / host.clientHeight, 0.1, 180);
+      camera.position.set(0, 3.3, 11.2);
+
+      const controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.minDistance = 2.0;
+      controls.maxDistance = 24;
+      controls.maxPolarAngle = Math.PI * 0.495;
+      controls.target.set(0, 2.75, 0);
+      controls.enabled = false;
+
+      const composer = new EffectComposer(renderer);
+      const renderPass = new RenderPass(scene, camera);
+      const bloomPass = new UnrealBloomPass(
+        new THREE.Vector2(host.clientWidth, host.clientHeight),
+        state.bloomStrength,
+        0.42,
+        0.78
+      );
+      const outputPass = new OutputPass();
+      composer.addPass(renderPass);
+      composer.addPass(bloomPass);
+      composer.addPass(outputPass);
+
+      function applyQuality(preset) {
+        state.quality = preset;
+        const dpr = window.devicePixelRatio || 1;
+        const targetDpr = preset === "low" ? 1.0 : preset === "high" ? Math.min(dpr, 1.75) : Math.min(dpr, 2.5);
+        renderer.setPixelRatio(targetDpr);
+        const w = host.clientWidth;
+        const h = host.clientHeight;
+        renderer.setSize(w, h, false);
+        composer.setSize(w, h);
+        const bloomScale = preset === "low" ? 0.5 : preset === "high" ? 0.8 : 1.0;
+        bloomPass.resolution.set(Math.floor(w * bloomScale), Math.floor(h * bloomScale));
+      }
+
+      // =========================================================================
+      // 3. MULTILINGUAL CANVAS TEXTURE ATLAS ENGINE (IN-PLACE REDRAW)
+      // =========================================================================
+      function getActivePhraseList() {
+        const custom = state.customPhrase.trim();
+        if (state.textMode === "only" && custom) return [custom];
+        if (state.textMode === "mix" && custom) {
+          const mixed = [];
+          for (let i = 0; i < BASE_PHRASES.length; i++) {
+            if (i % 3 === 0) mixed.push(custom);
+            mixed.push(BASE_PHRASES[i]);
+          }
+          return mixed;
+        }
+        return BASE_PHRASES;
+      }
+
+      // Helper: create an offscreen canvas + configured CanvasTexture once
+      function createCanvasTex(w, h, repeatX = 1, repeatY = 1) {
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = repeatX > 1 ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+        tex.wrapT = repeatY > 1 ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+        tex.repeat.set(repeatX, repeatY);
+        tex.minFilter = THREE.LinearMipmapLinearFilter;
+        tex.magFilter = THREE.LinearFilter;
+        tex.anisotropy = maxAniso;
+        return { canvas, ctx, tex };
+      }
+
+      // Keeping canvases alive avoids GPU texture disposal leaks and automatically updates all cloned sprite UVs
+      const texSlots = {
+        peonyStrip: createCanvasTex(1024, 512, 1, 1),
+        lilySheet: createCanvasTex(1024, 1024, 1, 1),
+        stemVertical: createCanvasTex(512, 1024, 1, 2),
+        ribbonTex: createCanvasTex(1024, 192, 2, 1),
+        goldLattice: createCanvasTex(1024, 256, 2, 1),
+        wordAtlas: createCanvasTex(2048, 1024, 1, 1),
+        bokehCircle: createCanvasTex(256, 256, 1, 1),
+        haloGlow: createCanvasTex(512, 512, 1, 1)
+      };
+
+      const textures = {
+        peonyStrip: texSlots.peonyStrip.tex,
+        lilySheet: texSlots.lilySheet.tex,
+        stemVertical: texSlots.stemVertical.tex,
+        ribbonTex: texSlots.ribbonTex.tex,
+        goldLattice: texSlots.goldLattice.tex,
+        wordAtlas: texSlots.wordAtlas.tex,
+        bokehCircle: texSlots.bokehCircle.tex,
+        haloGlow: texSlots.haloGlow.tex
+      };
+
+      function paintPeonyTexture(phrases) {
+        const { canvas: c, ctx, tex } = texSlots.peonyStrip;
+        ctx.clearRect(0, 0, c.width, c.height);
+        const rows = 15;
+        ctx.textBaseline = "middle";
+        for (let r = 0; r < rows; r++) {
+          const t = r / (rows - 1);
+          const y = 18 + t * (c.height - 36);
+          const isTip = t < 0.28;
+          ctx.font = `${isTip ? "600" : "500"} ${isTip ? 24 : 21}px "Tajawal", Georgia, serif`;
+          ctx.fillStyle = isTip ? "rgba(255,255,255,0.98)" : `rgba(255,235,238,${0.86 - t * 0.24})`;
+          let x = -((r * 73) % 180);
+          let k = r * 5;
+          while (x < c.width + 120) {
+            const word = phrases[k % phrases.length];
+            ctx.fillText(word, x, y);
+            x += ctx.measureText(word).width + 20;
+            k++;
+          }
+        }
+        tex.needsUpdate = true;
+      }
+
+      function paintLilyTexture(phrases) {
+        const { canvas: c, ctx, tex } = texSlots.lilySheet;
+        ctx.clearRect(0, 0, c.width, c.height);
+        // Luminous gradient vein wash + dense crisp white typography lines
+        const grad = ctx.createLinearGradient(0, 0, 0, c.height);
+        grad.addColorStop(0.0, "rgba(255,255,255,0.58)");
+        grad.addColorStop(0.28, "rgba(255,255,255,0.30)");
+        grad.addColorStop(0.75, "rgba(255,255,255,0.10)");
+        grad.addColorStop(1.0, "rgba(255,255,255,0.03)");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, c.width, c.height);
+
+        const rows = 28;
+        ctx.textBaseline = "middle";
+        for (let r = 0; r < rows; r++) {
+          const t = r / (rows - 1);
+          const y = 18 + t * (c.height - 36);
+          ctx.font = `500 ${20 + (1 - t) * 4}px "Tajawal", Georgia, serif`;
+          ctx.fillStyle = `rgba(255,255,255,${0.98 - t * 0.16})`;
+          let x = -((r * 59) % 160);
+          let k = r * 3;
+          while (x < c.width + 140) {
+            const word = phrases[k % phrases.length];
+            ctx.fillText(word, x, y);
+            x += ctx.measureText(word).width + 16;
+            k++;
+          }
+        }
+        tex.needsUpdate = true;
+      }
+
+      function paintStemTexture(phrases) {
+        const { canvas: c, ctx, tex } = texSlots.stemVertical;
+        ctx.clearRect(0, 0, c.width, c.height);
+        ctx.fillStyle = "rgba(42,135,76,0.22)";
+        ctx.fillRect(0, 0, c.width, c.height);
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        const rows = 30;
+        const cols = 3;
+        for (let col = 0; col < cols; col++) {
+          const x = (col + 0.5) * (c.width / cols);
+          for (let r = 0; r < rows; r++) {
+            const y = (r + 0.5) * (c.height / rows);
+            const word = phrases[(r * 3 + col * 7) % phrases.length];
+            ctx.font = `600 22px "Tajawal", Georgia, serif`;
+            ctx.fillStyle = r % 2 === 0 ? "rgba(182,255,208,0.96)" : "rgba(110,230,152,0.88)";
+            ctx.fillText(word, x, y);
+          }
+        }
+        tex.needsUpdate = true;
+      }
+
+      function paintRibbonTexture(phrases) {
+        const { canvas: c, ctx, tex } = texSlots.ribbonTex;
+        ctx.clearRect(0, 0, c.width, c.height);
+        ctx.strokeStyle = "rgba(200,255,235,0.45)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 22);
+        ctx.lineTo(c.width, 22);
+        ctx.moveTo(0, c.height - 22);
+        ctx.lineTo(c.width, c.height - 22);
+        ctx.stroke();
+
+        ctx.textBaseline = "middle";
+        ctx.font = `600 38px "Tajawal", Georgia, serif`;
+        ctx.fillStyle = "rgba(220,255,244,0.98)";
+        let x = 14;
+        let k = 0;
+        while (x < c.width + 60) {
+          const w = phrases[k % phrases.length];
+          ctx.fillText(w, x, c.height / 2);
+          x += ctx.measureText(w).width + 38;
+          k++;
+        }
+        tex.needsUpdate = true;
+      }
+
+      function paintGoldLatticeTexture(phrases) {
+        const { canvas: c, ctx, tex } = texSlots.goldLattice;
+        ctx.clearRect(0, 0, c.width, c.height);
+        ctx.font = `700 26px "Tajawal", Georgia, serif`;
+        ctx.fillStyle = "rgba(255,238,175,0.96)";
+        ctx.textBaseline = "middle";
+        const rows = 4;
+        for (let r = 0; r < rows; r++) {
+          const y = 32 + r * 62;
+          let x = (r % 2) * 40;
+          let k = r * 4;
+          while (x < c.width + 100) {
+            const w = phrases[k % phrases.length];
+            ctx.fillText(w, x, y);
+            x += ctx.measureText(w).width + 26;
+            k++;
+          }
+        }
+        tex.needsUpdate = true;
+      }
+
+      function paintWordAtlas(phrases) {
+        const { canvas: c, ctx, tex } = texSlots.wordAtlas;
+        ctx.clearRect(0, 0, c.width, c.height);
+        const cols = 8;
+        const rows = 8;
+        const cw = c.width / cols;
+        const ch = c.height / rows;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+
+        for (let r = 0; r < rows; r++) {
+          for (let col = 0; col < cols; col++) {
+            const idx = r * cols + col;
+            const word = phrases[idx % phrases.length];
+            ctx.font = word.length > 14 ? `600 24px "Tajawal", Georgia, serif` : `600 32px "Tajawal", Georgia, serif`;
+            ctx.fillStyle = "rgba(255,244,244,0.98)";
+            ctx.fillText(word, col * cw + cw / 2, r * ch + ch / 2);
+          }
+        }
+        tex.needsUpdate = true;
+      }
+
+      function paintStaticSprites() {
+        // Out-of-focus bokeh ring sprite
+        const { ctx: bctx, tex: btex } = texSlots.bokehCircle;
+        const bg = bctx.createRadialGradient(128, 128, 8, 128, 128, 124);
+        bg.addColorStop(0.0, "rgba(255,255,255,0.22)");
+        bg.addColorStop(0.68, "rgba(255,255,255,0.14)");
+        bg.addColorStop(0.86, "rgba(255,255,255,0.34)");
+        bg.addColorStop(1.0, "rgba(255,255,255,0.0)");
+        bctx.fillStyle = bg;
+        bctx.fillRect(0, 0, 256, 256);
+        btex.needsUpdate = true;
+
+        // Soft backlight halo sprite
+        const { ctx: hctx, tex: htex } = texSlots.haloGlow;
+        const hg = hctx.createRadialGradient(256, 256, 0, 256, 256, 256);
+        hg.addColorStop(0.0, "rgba(255,255,255,0.75)");
+        hg.addColorStop(0.32, "rgba(255,255,255,0.28)");
+        hg.addColorStop(0.68, "rgba(255,255,255,0.06)");
+        hg.addColorStop(1.0, "rgba(0,0,0,0.0)");
+        hctx.fillStyle = hg;
+        hctx.fillRect(0, 0, 512, 512);
+        htex.needsUpdate = true;
+      }
+
+      function redrawAllTextTextures() {
+        const phrases = getActivePhraseList();
+        paintPeonyTexture(phrases);
+        paintLilyTexture(phrases);
+        paintStemTexture(phrases);
+        paintRibbonTexture(phrases);
+        paintGoldLatticeTexture(phrases);
+        paintWordAtlas(phrases);
+      }
+
+      paintStaticSprites();
+      redrawAllTextTextures();
+
+      // Re-paint canvases cleanly once Google Fonts (Tajawal) finish loading
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => {
+          redrawAllTextTextures();
+        }).catch(() => {});
+      }
+
+      // =========================================================================
+      // 4. CRIMSON HORIZON DOME SHADER, GLASS FLOOR & HALO BACKLIGHT
+      // =========================================================================
+      const domeGeo = new THREE.SphereGeometry(95, 48, 32);
+      const domeMat = new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        uniforms: {
+          uTop: { value: new THREE.Color(THEMES.reel.skyTop) },
+          uHorizon: { value: new THREE.Color(THEMES.reel.skyHorizon) },
+          uBottom: { value: new THREE.Color(THEMES.reel.skyBottom) },
+          uTime: { value: 0 }
+        },
+        vertexShader: `
+          varying vec3 vWorldPos;
+          void main() {
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorldPos = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uTop;
+          uniform vec3 uHorizon;
+          uniform vec3 uBottom;
+          uniform float uTime;
+          varying vec3 vWorldPos;
+          void main() {
+            vec3 dir = normalize(vWorldPos);
+            float h = dir.y;
+            // Avoid pow(negative, 2.0) NaN artifacts on Windows ANGLE / laptop GPUs
+            float hb = (h - 0.14) * 4.2;
+            float horizonBand = exp(-(hb * hb));
+            float sheen = 0.04 * sin(dir.x * 3.0 + uTime * 0.25) * horizonBand;
+            vec3 base = h >= 0.0
+              ? mix(uHorizon, uTop, smoothstep(0.0, 0.72, h))
+              : mix(uHorizon, uBottom, smoothstep(0.0, -0.35, h));
+            vec3 col = mix(base, uHorizon * 1.0, horizonBand * 0.48) + vec3(sheen * 0.65);
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `
+      });
+      scene.add(new THREE.Mesh(domeGeo, domeMat));
+
+      // Glossy Fresnel studio floor at y = 0 (mirror reflection sits underneath)
+      const floorGeo = new THREE.CircleGeometry(38, 96);
+      floorGeo.rotateX(-Math.PI / 2);
+      const floorMat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        uniforms: {
+          uCenter: { value: new THREE.Color(THEMES.reel.floorCenter) },
+          uEdge: { value: new THREE.Color(THEMES.reel.floorEdge) },
+          uHalo: { value: new THREE.Color(THEMES.reel.halo) }
+        },
+        vertexShader: `
+          varying vec3 vWorld;
+          void main() {
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorld = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uCenter;
+          uniform vec3 uEdge;
+          uniform vec3 uHalo;
+          varying vec3 vWorld;
+          void main() {
+            float d = length(vWorld.xz);
+            float radial = smoothstep(0.0, 26.0, d);
+            float specSpot = exp(-d * d * 0.28) * 0.16;
+            vec3 col = mix(uCenter, uEdge, radial) + uHalo * specSpot;
+            float alpha = mix(0.42, 0.96, smoothstep(0.0, 18.0, d));
+            gl_FragColor = vec4(col, alpha);
+          }
+        `
+      });
+      const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+      floorMesh.position.y = 0;
+      floorMesh.renderOrder = 2;
+      scene.add(floorMesh);
+
+      // Volumetric backlight halo
+      const haloMat = new THREE.SpriteMaterial({
+        map: textures.haloGlow,
+        color: new THREE.Color(THEMES.reel.halo),
+        transparent: true,
+        opacity: 0.18,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const haloSprite = new THREE.Sprite(haloMat);
+      haloSprite.position.set(0, 3.6, -2.5);
+      haloSprite.scale.set(13, 10, 1);
+      scene.add(haloSprite);
+
+      // =========================================================================
+      // 5. 3D BOUQUET GEOMETRY BUILDERS
+      // =========================================================================
+      const bouquetGroup = new THREE.Group();
+      scene.add(bouquetGroup);
+
+      // Real-time Y-mirrored reflection copy
+      const reflectionGroup = new THREE.Group();
+      reflectionGroup.scale.y = -1;
+      reflectionGroup.position.y = -0.02;
+      scene.add(reflectionGroup);
+
+      const bloomTargets = [];
+      const materialsByRole = {
+        coral: [], coralCore: [],
+        pink: [], pinkCore: [],
+        peach: [], peachCore: [],
+        secondary: [],
+        whiteLily: [], pinkLily: [], violetLily: [], violetDeep: [],
+        stem: [], ribbon: [],
+        gold: [], goldBright: []
+      };
+
+      // Sculpted ruffled peony petal geometry (clamped v avoids Float32 rounding NaN)
+      function createRuffledPetalGeo(w, l, cup, ruffleFreq, ruffleAmp) {
+        const geo = new THREE.PlaneGeometry(w, l, 12, 10);
+        const pos = geo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i);
+          const y = pos.getY(i);
+          const u = x / (w * 0.5);
+          const v = clamp01((y + l * 0.5) / l);
+          const widen = 0.35 + Math.pow(v, 0.58) * 0.92;
+          const nx = x * widen;
+          const ruff = Math.sin(u * Math.PI * ruffleFreq) * ruffleAmp * v * v;
+          const ny = v * l;
+          const nz = Math.pow(v, 1.35) * cup + Math.abs(u) * 0.08 * v + ruff;
+          pos.setXYZ(i, nx, ny, nz);
+        }
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      // Sculpted flared recurved lily petal geometry (single clean definition with clamp01)
+      function createLilyPetalGeo(w, l) {
+        const geo = new THREE.PlaneGeometry(w, l, 10, 14);
+        const pos = geo.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i);
+          const y = pos.getY(i);
+          const u = x / (w * 0.5);
+          const v = clamp01((y + l * 0.5) / l);
+          const taper = Math.sin(Math.pow(v, 0.72) * Math.PI);
+          const nx = x * (0.2 + taper * 0.95);
+          const ny = v * l;
+          const nz = -Math.pow(v, 1.8) * (l * 0.58) + (u * u) * 0.12 * taper;
+          pos.setXYZ(i, nx, ny, nz);
+        }
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      const peonyPetalGeo = createRuffledPetalGeo(0.72, 0.96, 0.34, 3.0, 0.11);
+      const peonyInnerGeo = createRuffledPetalGeo(0.56, 0.78, 0.44, 3.5, 0.09);
+      const lilyPetalGeo = createLilyPetalGeo(0.68, 1.36);
+
+      function makePetalMat(tex, hexColor, intensity, additive = false, opacity = 0.92) {
+        const col = new THREE.Color(hexColor).multiplyScalar(intensity);
+        return new THREE.MeshBasicMaterial({
+          map: tex,
+          color: col,
+          transparent: true,
+          opacity,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending
+        });
+      }
+
+      function buildPeony(opts) {
+        const { pos, scale, rotX, rotY, rotZ, mainRole, coreRole, order, rings = 5 } = opts;
+        const th = THEMES[state.themeKey];
+        const group = new THREE.Group();
+        group.position.set(pos[0], pos[1], pos[2]);
+        group.rotation.set(rotX || 0, rotY || 0, rotZ || 0);
+        const rng = mulberry32(Math.floor((pos[0] + 10) * 131 + (pos[1] + 10) * 97 + order * 1000));
+
+        const matOuter = makePetalMat(textures.peonyStrip, th[mainRole], 0.92, false, 0.86);
+        const matGlow = makePetalMat(textures.peonyStrip, th[mainRole], 0.85, true, 0.13);
+        const matCore = makePetalMat(textures.peonyStrip, th[coreRole] || th[mainRole], 0.88, false, 0.92);
+
+        materialsByRole[mainRole].push(matOuter, matGlow);
+        if (materialsByRole[coreRole]) materialsByRole[coreRole].push(matCore);
+
+        const petals = [];
+        for (let r = 0; r < rings; r++) {
+          const rf = r / (rings - 1);
+          const count = Math.round(9 + r * 4.5);
+          for (let i = 0; i < count; i++) {
+            const ang = (i / count) * Math.PI * 2 + r * 0.42 + (rng() - 0.5) * 0.14;
+            const holder = new THREE.Group();
+            holder.rotation.y = ang;
+            const m = new THREE.Mesh(r < 2 ? peonyInnerGeo : peonyPetalGeo, r < 2 ? matCore : matOuter);
+            const openTilt = lerp(0.18, 1.18, rf) + (rng() - 0.5) * 0.14;
+            const radiusOff = lerp(0.05, 0.34, rf);
+            m.position.z = radiusOff;
+            m.rotation.x = openTilt;
+            m.scale.setScalar(lerp(0.55, 1.05, rf));
+            holder.add(m);
+
+            if (r >= rings - 2 && i % 2 === 0) {
+              const gMesh = new THREE.Mesh(peonyPetalGeo, matGlow);
+              gMesh.position.copy(m.position);
+              gMesh.rotation.copy(m.rotation);
+              gMesh.scale.copy(m.scale).multiplyScalar(1.02);
+              holder.add(gMesh);
+            }
+
+            group.add(holder);
+            petals.push({ mesh: m, openTilt, closedTilt: 0.08 + rf * 0.18 });
+          }
+        }
+
+        bouquetGroup.add(group);
+        bloomTargets.push({ type: "peony", group, baseScale: scale, order, petals, basePos: group.position.clone(), phase: rng() * Math.PI * 2 });
+      }
+
+      function buildLily(opts) {
+        const { pos, scale, rotX, rotY, rotZ, role, isWhite = false, order } = opts;
+        const th = THEMES[state.themeKey];
+        const group = new THREE.Group();
+        group.position.set(pos[0], pos[1], pos[2]);
+        group.rotation.set(rotX || 0, rotY || 0, rotZ || 0);
+
+        const intensity = isWhite ? th.whiteIntensity : role === "pinkLily" ? th.pinkLilyIntensity : 0.96;
+        const matBase = makePetalMat(textures.lilySheet, th[role], intensity * 0.78, false, isWhite ? 0.84 : 0.82);
+        const matAdd = makePetalMat(textures.lilySheet, th[role], intensity * 0.75, true, isWhite ? 0.22 : 0.14);
+        materialsByRole[role].push(matBase, matAdd);
+
+        const petals = [];
+        for (let i = 0; i < 6; i++) {
+          const holder = new THREE.Group();
+          holder.rotation.y = (i / 6) * Math.PI * 2;
+          const m = new THREE.Mesh(lilyPetalGeo, matBase);
+          const openTilt = isWhite ? 0.86 : 0.72;
+          m.rotation.x = openTilt;
+          holder.add(m);
+
+          const glowM = new THREE.Mesh(lilyPetalGeo, matAdd);
+          glowM.rotation.x = openTilt;
+          glowM.scale.setScalar(1.015);
+          holder.add(glowM);
+
+          group.add(holder);
+          petals.push({ mesh: m, glowM, openTilt, closedTilt: 0.14 });
+        }
+
+        // Golden stamen tips inside each lily
+        const tipMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(th.goldBright).multiplyScalar(1.18) });
+        materialsByRole.goldBright.push(tipMat);
+        for (let s = 0; s < 5; s++) {
+          const a = (s / 5) * Math.PI * 2;
+          const tip = new THREE.Mesh(new THREE.SphereGeometry(0.042, 8, 8), tipMat);
+          tip.position.set(Math.cos(a) * 0.18, 0.82, Math.sin(a) * 0.18);
+          group.add(tip);
+        }
+
+        bouquetGroup.add(group);
+        bloomTargets.push({ type: "lily", group, baseScale: scale, order, petals, basePos: group.position.clone(), phase: pos[0] + pos[2] });
+      }
+
+      function buildStem(topPos, waistPos, botPos, radius, order) {
+        const th = THEMES[state.themeKey];
+        const curve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(botPos[0], botPos[1], botPos[2]),
+          new THREE.Vector3(waistPos[0], waistPos[1], waistPos[2]),
+          new THREE.Vector3(lerp(waistPos[0], topPos[0], 0.45), lerp(waistPos[1], topPos[1], 0.45), lerp(waistPos[2], topPos[2], 0.45)),
+          new THREE.Vector3(topPos[0], topPos[1], topPos[2])
+        ]);
+        const geo = new THREE.TubeGeometry(curve, 24, radius, 8, false);
+        const mat = new THREE.MeshBasicMaterial({
+          map: textures.stemVertical,
+          color: new THREE.Color(th.stemTint).multiplyScalar(0.94),
+          transparent: true,
+          opacity: 0.92,
+          side: THREE.DoubleSide
+        });
+        materialsByRole.stem.push(mat);
+        const mesh = new THREE.Mesh(geo, mat);
+        bouquetGroup.add(mesh);
+        bloomTargets.push({ type: "stem", mesh, order });
+      }
+
+      function buildArchedRibbon(startPos, peakPos, endPos, width, order) {
+        const th = THEMES[state.themeKey];
+        const curve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(...startPos),
+          new THREE.Vector3(...peakPos),
+          new THREE.Vector3(...endPos)
+        ]);
+        const pts = curve.getPoints(28);
+        const geo = new THREE.PlaneGeometry(width, 1, 1, pts.length - 1);
+        const pos = geo.attributes.position;
+        for (let i = 0; i < pts.length; i++) {
+          const p = pts[i];
+          const t = i / (pts.length - 1);
+          const halfW = width * 0.5 * (0.45 + 0.55 * Math.sin(t * Math.PI));
+          pos.setXYZ(i * 2, p.x - halfW * 0.3, p.y, p.z - halfW);
+          pos.setXYZ(i * 2 + 1, p.x + halfW * 0.3, p.y, p.z + halfW);
+        }
+        geo.computeVertexNormals();
+        const mat = new THREE.MeshBasicMaterial({
+          map: textures.ribbonTex,
+          color: new THREE.Color(th.ribbonTint).multiplyScalar(0.92),
+          transparent: true,
+          opacity: 0.62,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending
+        });
+        materialsByRole.ribbon.push(mat);
+        const mesh = new THREE.Mesh(geo, mat);
+        bouquetGroup.add(mesh);
+        bloomTargets.push({ type: "ribbon", mesh, order });
+      }
+
+      function buildGoldCollar() {
+        const th = THEMES[state.themeKey];
+        const collar = new THREE.Group();
+        collar.position.y = 1.62;
+
+        const goldMat = new THREE.MeshBasicMaterial({
+          color: new THREE.Color(th.gold).multiplyScalar(1.08),
+          transparent: true,
+          opacity: 0.9
+        });
+        const goldBandMat = new THREE.MeshBasicMaterial({
+          map: textures.goldLattice,
+          color: new THREE.Color(th.goldBright).multiplyScalar(1.12),
+          transparent: true,
+          opacity: 0.86,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        });
+        materialsByRole.gold.push(goldMat);
+        materialsByRole.goldBright.push(goldBandMat);
+
+        // Tapered inner micro-typography band
+        collar.add(new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.56, 0.48, 36, 1, true), goldBandMat));
+
+        // Double beaded rims top & bottom
+        const rimTop = new THREE.Mesh(new THREE.TorusGeometry(0.69, 0.032, 12, 48), goldMat);
+        rimTop.rotation.x = Math.PI / 2;
+        rimTop.position.y = 0.24;
+        collar.add(rimTop);
+
+        const rimBot = new THREE.Mesh(new THREE.TorusGeometry(0.57, 0.032, 12, 48), goldMat);
+        rimBot.rotation.x = Math.PI / 2;
+        rimBot.position.y = -0.24;
+        collar.add(rimBot);
+
+        // Interwoven helical diamond lattice strands
+        const strands = 12;
+        for (let s = 0; s < strands; s++) {
+          const baseAng = (s / strands) * Math.PI * 2;
+          for (const dir of [-1, 1]) {
+            const pts = [];
+            for (let k = 0; k <= 12; k++) {
+              const t = k / 12;
+              const r = lerp(0.57, 0.69, t);
+              const a = baseAng + dir * t * 0.95;
+              pts.push(new THREE.Vector3(Math.cos(a) * r, lerp(-0.24, 0.24, t), Math.sin(a) * r));
+            }
+            const tGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, 0.012, 5, false);
+            collar.add(new THREE.Mesh(tGeo, goldMat));
+          }
+        }
+
+        // HDR golden glint points
+        const sparkPos = [];
+        for (let i = 0; i < 48; i++) {
+          const a = (i / 48) * Math.PI * 2;
+          const yy = ((i % 3) - 1) * 0.16;
+          const rr = lerp(0.58, 0.70, (yy + 0.24) / 0.48);
+          sparkPos.push(Math.cos(a) * rr, yy, Math.sin(a) * rr);
+        }
+        const spGeo = new THREE.BufferGeometry();
+        spGeo.setAttribute("position", new THREE.Float32BufferAttribute(sparkPos, 3));
+        const spMat = new THREE.PointsMaterial({
+          color: new THREE.Color(th.goldBright).multiplyScalar(1.28),
+          size: 0.075,
+          transparent: true,
+          opacity: 0.72,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false
+        });
+        materialsByRole.goldBright.push(spMat);
+        collar.add(new THREE.Points(spGeo, spMat));
+
+        bouquetGroup.add(collar);
+        bloomTargets.push({ type: "collar", group: collar, order: 0.56 });
+      }
+
+      // Assemble Full 3D Bouquet Composition
+      buildPeony({ pos: [0, 5.25, -0.15], scale: 1.48, rotX: 0.15, mainRole: "coral", coreRole: "coralCore", order: 0.02, rings: 5 });
+      buildStem([0, 4.95, -0.15], [0, 1.62, 0], [0, 0.08, 0], 0.072, 0.0);
+
+      buildPeony({ pos: [-0.95, 3.65, 1.15], scale: 1.18, rotX: 0.58, rotZ: 0.18, mainRole: "pink", coreRole: "pinkCore", order: 0.26, rings: 5 });
+      buildStem([-0.82, 3.35, 0.95], [-0.14, 1.62, 0.14], [-0.08, 0.08, 0.08], 0.058, 0.22);
+
+      buildPeony({ pos: [-2.25, 3.1, 0.45], scale: 1.04, rotX: 0.42, rotZ: 0.48, mainRole: "peach", coreRole: "peachCore", order: 0.36, rings: 4 });
+      buildStem([-1.9, 2.88, 0.38], [-0.28, 1.62, 0.08], [-0.18, 0.08, 0.04], 0.052, 0.32);
+
+      buildPeony({ pos: [0.35, 2.75, 1.38], scale: 0.62, rotX: 0.72, mainRole: "secondary", coreRole: "coralCore", order: 0.44, rings: 3 });
+      buildStem([0.28, 2.58, 1.15], [0.06, 1.62, 0.18], [0.04, 0.08, 0.1], 0.044, 0.4);
+
+      buildPeony({ pos: [1.35, 4.15, -1.25], scale: 0.96, rotX: -0.25, rotZ: -0.32, mainRole: "secondary", coreRole: "pinkCore", order: 0.38, rings: 4 });
+      buildStem([1.15, 3.9, -1.05], [0.18, 1.62, -0.18], [0.12, 0.08, -0.1], 0.05, 0.34);
+
+      // Glowing Pure-White Trumpet Lilies (4 blooms)
+      buildLily({ pos: [-2.12, 4.25, -0.15], scale: 1.08, rotX: -0.12, rotZ: 0.68, role: "whiteLily", isWhite: true, order: 0.18 });
+      buildStem([-1.85, 4.02, -0.12], [-0.25, 1.62, -0.02], [-0.15, 0.08, 0.0], 0.052, 0.16);
+
+      buildLily({ pos: [-0.25, 4.55, -1.45], scale: 0.92, rotX: -0.45, rotZ: 0.18, role: "whiteLily", isWhite: true, order: 0.42 });
+      buildStem([-0.2, 4.25, -1.22], [-0.04, 1.62, -0.22], [-0.02, 0.08, -0.12], 0.048, 0.38);
+
+      buildLily({ pos: [1.85, 3.05, 0.65], scale: 1.12, rotX: 0.48, rotZ: -0.62, role: "whiteLily", isWhite: true, order: 0.48 });
+      buildStem([1.58, 2.86, 0.55], [0.24, 1.62, 0.1], [0.14, 0.08, 0.06], 0.052, 0.44);
+
+      buildLily({ pos: [0.95, 3.55, -1.35], scale: 0.84, rotX: -0.42, rotZ: -0.42, role: "whiteLily", isWhite: true, order: 0.52 });
+      buildStem([0.8, 3.32, -1.12], [0.14, 1.62, -0.2], [0.08, 0.08, -0.1], 0.046, 0.48);
+
+      // Pastel Pink Lily
+      buildLily({ pos: [1.52, 4.68, 0.35], scale: 0.96, rotX: 0.18, rotZ: -0.52, role: "pinkLily", isWhite: false, order: 0.34 });
+      buildStem([1.3, 4.38, 0.3], [0.2, 1.62, 0.05], [0.12, 0.08, 0.02], 0.05, 0.3);
+
+      // Lavender / Violet Lilies
+      buildLily({ pos: [-0.35, 3.05, 1.05], scale: 0.88, rotX: 0.62, rotZ: 0.12, role: "violetLily", isWhite: false, order: 0.46 });
+      buildStem([-0.3, 2.85, 0.9], [-0.05, 1.62, 0.14], [-0.02, 0.08, 0.08], 0.046, 0.42);
+
+      buildLily({ pos: [2.42, 3.88, -0.15], scale: 0.86, rotX: -0.08, rotZ: -0.82, role: "violetDeep", isWhite: false, order: 0.5 });
+      buildStem([2.05, 3.66, -0.12], [0.32, 1.62, -0.02], [0.18, 0.08, 0.0], 0.048, 0.46);
+
+      // Arched Typographic Foliage Ribbons
+      const ribRng = mulberry32(909);
+      for (let i = 0; i < 18; i++) {
+        const ang = (i / 18) * Math.PI * 2 + (ribRng() - 0.5) * 0.2;
+        const reach = 1.9 + ribRng() * 1.45;
+        const peakH = 2.6 + ribRng() * 1.4;
+        const endH = 1.65 + ribRng() * 1.0;
+        buildArchedRibbon(
+          [Math.cos(ang) * 0.32, 1.68, Math.sin(ang) * 0.32],
+          [Math.cos(ang) * (reach * 0.58), peakH, Math.sin(ang) * (reach * 0.58)],
+          [Math.cos(ang) * reach, endH, Math.sin(ang) * reach],
+          0.14 + ribRng() * 0.08,
+          0.32 + (i % 5) * 0.05
+        );
+      }
+
+      // Golden Diamond-Lattice Collar
+      buildGoldCollar();
+
+      // Clone hierarchy for real-time floor reflection
+      const mirrorClone = bouquetGroup.clone(true);
+      reflectionGroup.add(mirrorClone);
+
+      // Cache node arrays for fast frame-by-frame mirror sync without per-frame traversal
+      const srcNodes = [];
+      const dstNodes = [];
+      bouquetGroup.traverse((o) => srcNodes.push(o));
+      mirrorClone.traverse((o) => dstNodes.push(o));
+      const syncLen = Math.min(srcNodes.length, dstNodes.length);
+
+      function syncReflection() {
+        for (let i = 0; i < syncLen; i++) {
+          const s = srcNodes[i];
+          const d = dstNodes[i];
+          d.visible = s.visible;
+          d.position.copy(s.position);
+          d.rotation.copy(s.rotation);
+          d.scale.copy(s.scale);
+        }
+      }
+
+      // =========================================================================
+      // 6. GATHERING INTRO WORD SWARM, BOKEH & TUMBLING PETAL WISPS
+      // =========================================================================
+      const swarmCount = 320;
+      const swarmGroup = new THREE.Group();
+      scene.add(swarmGroup);
+      const swarmData = [];
+      const sRng = mulberry32(4242);
+
+      for (let i = 0; i < swarmCount; i++) {
+        const col = i % 8;
+        const row = Math.floor(i / 8) % 8;
+        const uvMap = textures.wordAtlas.clone();
+        uvMap.needsUpdate = true;
+        uvMap.repeat.set(1 / 8, 1 / 8);
+        uvMap.offset.set(col / 8, 1 - (row + 1) / 8);
+
+        const sMat = new THREE.SpriteMaterial({
+          map: uvMap,
+          color: i % 3 === 0 ? 0xff9eb0 : i % 3 === 1 ? 0xffd6d2 : 0xb8ffe0,
+          transparent: true,
+          opacity: 0.56,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending
+        });
+        const sp = new THREE.Sprite(sMat);
+        const startAng = sRng() * Math.PI * 2;
+        const startR = 6.5 + sRng() * 14;
+        const startX = Math.cos(startAng) * startR;
+        const startY = 0.8 + sRng() * 7.2;
+        const startZ = Math.sin(startAng) * startR;
+
+        const targetR = 0.25 + sRng() * 1.4;
+        const targetAng = sRng() * Math.PI * 2;
+        const targetX = Math.cos(targetAng) * targetR;
+        const targetY = 1.2 + sRng() * 4.4;
+        const targetZ = Math.sin(targetAng) * targetR;
+
+        sp.position.set(startX, startY, startZ);
+        sp.scale.set(1.3 + sRng() * 1.1, 0.52 + sRng() * 0.3, 1);
+        swarmGroup.add(sp);
+        swarmData.push({ sp, startX, startY, startZ, targetX, targetY, targetZ, phase: sRng() * Math.PI * 2, isWhisper: i >= 250 });
+      }
+
+      // Soft Out-of-Focus Bokeh Circles
+      const bokehGroup = new THREE.Group();
+      scene.add(bokehGroup);
+      const bokehList = [];
+      for (let i = 0; i < 36; i++) {
+        const bMat = new THREE.SpriteMaterial({
+          map: textures.bokehCircle,
+          color: new THREE.Color(THEMES.reel.bokehHex),
+          transparent: true,
+          opacity: 0.08 + sRng() * 0.1,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending
+        });
+        const sp = new THREE.Sprite(bMat);
+        const x = (sRng() - 0.5) * 26;
+        const y = 0.6 + sRng() * 10;
+        const z = -6 - sRng() * 16;
+        const sz = 0.85 + sRng() * 2.4;
+        sp.position.set(x, y, z);
+        sp.scale.set(sz, sz, 1);
+        bokehGroup.add(sp);
+        bokehList.push({ sp, baseX: x, baseY: y, phase: sRng() * Math.PI * 2, mat: bMat });
+      }
+
+      // Tumbling Petal Wisps
+      const wispCount = 90;
+      const wispPos = new Float32Array(wispCount * 3);
+      for (let i = 0; i < wispCount; i++) {
+        wispPos[i * 3] = (sRng() - 0.5) * 14;
+        wispPos[i * 3 + 1] = sRng() * 9;
+        wispPos[i * 3 + 2] = (sRng() - 0.5) * 12;
+      }
+      const wispGeo = new THREE.BufferGeometry();
+      wispGeo.setAttribute("position", new THREE.BufferAttribute(wispPos, 3));
+      const wispMat = new THREE.PointsMaterial({
+        color: 0xffd2da,
+        size: 0.1,
+        transparent: true,
+        opacity: 0.44,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      scene.add(new THREE.Points(wispGeo, wispMat));
+
+      // =========================================================================
+      // 7. THEME SWITCHING
+      // =========================================================================
+      function applyTheme(key) {
+        const th = THEMES[key];
+        if (!th) return;
+        state.themeKey = key;
+        scene.fog.color.setHex(th.fog);
+        domeMat.uniforms.uTop.value.set(th.skyTop);
+        domeMat.uniforms.uHorizon.value.set(th.skyHorizon);
+        domeMat.uniforms.uBottom.value.set(th.skyBottom);
+        floorMat.uniforms.uCenter.value.set(th.floorCenter);
+        floorMat.uniforms.uEdge.value.set(th.floorEdge);
+        floorMat.uniforms.uHalo.value.set(th.halo);
+        haloMat.color.set(th.halo);
+
+        const tint = (arr, hex, mult = 1.0) => arr.forEach((m) => m.color.setHex(hex).multiplyScalar(mult));
+        tint(materialsByRole.coral, th.coralMain, 0.9);
+        tint(materialsByRole.coralCore, th.coralCore, 0.88);
+        tint(materialsByRole.pink, th.pinkMain, 0.9);
+        tint(materialsByRole.pinkCore, th.pinkCore, 0.88);
+        tint(materialsByRole.peach, th.peachMain, 0.9);
+        tint(materialsByRole.peachCore, th.peachCore, 0.88);
+        tint(materialsByRole.secondary, th.secondaryMain, 0.9);
+        tint(materialsByRole.whiteLily, th.whiteLily, th.whiteIntensity * 0.76);
+        tint(materialsByRole.pinkLily, th.pinkLily, th.pinkLilyIntensity * 0.76);
+        tint(materialsByRole.violetLily, th.violetLily, 0.94);
+        tint(materialsByRole.violetDeep, th.violetDeep, 0.92);
+        tint(materialsByRole.stem, th.stemTint, 0.94);
+        tint(materialsByRole.ribbon, th.ribbonTint, 0.92);
+        tint(materialsByRole.gold, th.gold, 1.1);
+        tint(materialsByRole.goldBright, th.goldBright, 1.2);
+        bokehList.forEach((b) => b.mat.color.set(th.bokehHex));
+      }
+
+      // =========================================================================
+      // 8. 30.63-SECOND CINEMATIC TIMELINE
+      // =========================================================================
+      function updateTimeline(t, dt) {
+        domeMat.uniforms.uTime.value = t;
+        const bloomGlobal = smoothstep(0.5, 13.5, t);
+        haloMat.opacity = 0.06 + bloomGlobal * 0.13;
+
+        for (const item of bloomTargets) {
+          if (item.type === "peony" || item.type === "lily") {
+            const localP = smoothstep(item.order * 11.5, item.order * 11.5 + 3.4, t);
+            const sway = Math.sin(t * 0.9 + item.phase) * 0.04;
+            item.group.visible = localP > 0.01;
+            const s = item.baseScale * (0.18 + 0.82 * easeOutCubic(localP));
+            item.group.scale.setScalar(s);
+            item.group.position.y = item.basePos.y + sway;
+
+            for (const p of item.petals) {
+              const rx = lerp(p.closedTilt, p.openTilt, easeOutCubic(localP)) + sway * 0.4;
+              p.mesh.rotation.x = rx;
+              if (p.glowM) p.glowM.rotation.x = rx;
+            }
+          } else if (item.type === "stem" || item.type === "ribbon") {
+            const localP = smoothstep(item.order * 10.5, item.order * 10.5 + 2.6, t);
+            item.mesh.visible = localP > 0.01;
+            item.mesh.scale.set(1, Math.max(0.01, easeOutCubic(localP)), 1);
+          } else if (item.type === "collar") {
+            const colP = smoothstep(10.5, 13.8, t);
+            item.group.visible = colP > 0.01;
+            item.group.scale.setScalar(0.65 + 0.35 * easeOutCubic(colP));
+            item.group.rotation.y = t * 0.12;
+          }
+        }
+
+        // Intro language swarm (0 -> 3.6s) + drifting background whispers
+        for (const s of swarmData) {
+          if (t < 3.6) {
+            const p = easeInOutCubic(clamp01(t / 3.4));
+            s.sp.visible = true;
+            s.sp.position.set(
+              lerp(s.startX, s.targetX, p),
+              lerp(s.startY, s.targetY, p) + Math.sin(t * 1.4 + s.phase) * 0.15,
+              lerp(s.startZ, s.targetZ, p)
+            );
+            s.sp.material.opacity = (1 - smoothstep(2.4, 3.6, t)) * 0.56;
+          } else if (s.isWhisper) {
+            s.sp.visible = true;
+            s.sp.position.x = s.startX * 1.1 + Math.sin(t * 0.18 + s.phase) * 0.8;
+            s.sp.position.y = s.startY + Math.cos(t * 0.22 + s.phase) * 0.4;
+            s.sp.position.z = s.startZ * 1.1;
+            s.sp.material.opacity = 0.13 + 0.08 * Math.sin(t * 0.6 + s.phase);
+          } else {
+            s.sp.visible = false;
+          }
+        }
+
+        // Gently drifting bokeh circles
+        for (const b of bokehList) {
+          b.sp.position.x = b.baseX + Math.sin(t * 0.2 + b.phase) * 0.65;
+          b.sp.position.y = b.baseY + Math.cos(t * 0.18 + b.phase) * 0.45;
+        }
+
+        // Falling ambient wisps
+        const posArr = wispGeo.attributes.position.array;
+        for (let i = 0; i < wispCount; i++) {
+          posArr[i * 3 + 1] -= dt * 0.42;
+          posArr[i * 3] += Math.sin(t * 0.7 + i) * dt * 0.18;
+          if (posArr[i * 3 + 1] < 0.05) posArr[i * 3 + 1] = 8.8;
+        }
+        wispGeo.attributes.position.needsUpdate = true;
+
+        // Cinematic camera orbit path
+        if (state.mode === "cinema") {
+          let yaw = 0, rad = 11.4, camY = 3.2, lookY = 2.8;
+          if (t < 3.5) {
+            const p = easeInOutCubic(t / 3.5);
+            yaw = lerp(-0.22, 0.08, p);
+            rad = lerp(12.2, 10.6, p);
+            camY = lerp(3.4, 3.2, p);
+            lookY = 2.9;
+          } else if (t < 13.5) {
+            const p = easeInOutCubic((t - 3.5) / 10.0);
+            yaw = lerp(0.08, 1.45, p);
+            rad = lerp(10.6, 11.8, p);
+            camY = lerp(3.2, 3.7, p);
+            lookY = 3.0;
+          } else if (t < 24.5) {
+            const p = (t - 13.5) / 11.0;
+            yaw = 1.45 + p * 2.55;
+            rad = 11.6 - Math.sin(p * Math.PI) * 1.1;
+            camY = 3.45 + Math.sin(p * Math.PI * 2) * 0.35;
+            lookY = 2.65;
+          } else {
+            // Dramatic macro close-up between stems and glowing petals
+            const p = easeInOutCubic(clamp01((t - 24.5) / 5.2));
+            yaw = lerp(4.0, 4.48, p);
+            rad = lerp(11.6, 2.95, p);
+            camY = lerp(3.45, 2.55, p);
+            lookY = lerp(2.65, 3.35, p);
+          }
+          camera.position.set(Math.sin(yaw) * rad, camY, Math.cos(yaw) * rad);
+          camera.lookAt(0, lookY, 0);
+        } else {
+          controls.update();
+        }
+
+        syncReflection();
+      }
+
+      // =========================================================================
+      // 9. RESPONSIVE RESIZING (PURE GIFT VIEW — NO CONTROL BUTTONS)
+      // =========================================================================
+      function onResize() {
+        const w = host.clientWidth;
+        const h = host.clientHeight;
+        const aspect = w / Math.max(1, h);
+        camera.aspect = aspect;
+        // Widen vertical FOV slightly on portrait phones so the full bouquet fits cleanly
+        camera.fov = aspect < 0.85 ? Math.min(68, 42 / Math.max(0.58, aspect * 1.15)) : 42;
+        camera.updateProjectionMatrix();
+        applyQuality(state.quality);
+      }
+      window.addEventListener("resize", onResize);
+
+      // =========================================================================
+      // 10. MAIN RENDER LOOP
+      // =========================================================================
+      applyTheme("reel");
+      onResize();
+
+      let lastTs = performance.now();
+      function animate(ts) {
+        requestAnimationFrame(animate);
+        const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+        lastTs = ts;
+
+        if (state.playing) {
+          state.time += dt;
+          if (state.time >= DURATION) {
+            state.time = 0;
+          }
+        }
+
+        updateTimeline(state.time, dt);
+        composer.render();
+      }
+      requestAnimationFrame(animate);
+
+    } catch (err) {
+      const fb = document.getElementById("fallback");
+      const msg = document.getElementById("fallbackMsg");
+      if (fb) fb.classList.add("show");
+      if (msg) msg.textContent = `تعذّر تشغيل المشهد ثلاثي الأبعاد: ${err?.message || err}. تأكد من الاتصال بالإنترنت واستخدام متصفح حديث يدعم WebGL.`;
+    }
+  </script>
+</body>
+</html>
